@@ -1,0 +1,187 @@
+name: build-ipa
+
+# 同一分支重复推送时取消旧运行；每个 runner 使用独立工作区，按提交 SHA 构建。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
+# 产物为未签名 IPA，需本人 Apple ID 侧载；本机 linux 环境无法跑 xcodebuild，编译结论以此流水线为准。
+on:
+  push:
+    branches: [ main, ci-check ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ANALYTICS: 1
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Build Version
+        id: version
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main || true
+
+          parse_version() {
+            local raw major minor patch
+            raw=$(tr -d '[:space:]' < "$1")
+            case "$raw" in
+              *.*.*) IFS='.' read -r major minor patch <<< "$raw" ;;
+              *) return 1 ;;
+            esac
+            case "$major$minor$patch" in
+              *[!0-9]*) return 1 ;;
+            esac
+            echo "$major $minor $patch"
+          }
+
+          local_v=""
+          remote_v=""
+          if [ -f VERSION ]; then
+            local_v=$(parse_version VERSION) || { echo "VERSION 文件格式非法，应为 主.次.补丁（如 1.0.0）"; exit 1; }
+          fi
+          if remote_raw=$(git show FETCH_HEAD:VERSION 2>/dev/null); then
+            remote_tmp=$(mktemp)
+            printf '%s' "$remote_raw" > "$remote_tmp"
+            remote_v=$(parse_version "$remote_tmp" || true)
+            rm -f "$remote_tmp"
+          fi
+
+          latest=""
+          for v in "$local_v" "$remote_v"; do
+            [ -z "$v" ] && continue
+            if [ -z "$latest" ]; then
+              latest="$v"
+            else
+              read -r lm ln lp <<< "$latest"
+              read -r vm vn vp <<< "$v"
+              if [ "$vm" -gt "$lm" ] || { [ "$vm" -eq "$lm" ] && { [ "$vn" -gt "$ln" ] || { [ "$vn" -eq "$ln" ] && [ "$vp" -gt "$lp" ]; }; }; }; then
+                latest="$v"
+              fi
+            fi
+          done
+          [ -z "$latest" ] && latest="1 0 0"
+
+          read -r major minor patch <<< "$latest"
+          next="$major.$minor.$((patch + 1))"
+          printf '%s\n' "$next" > VERSION
+          echo "marketing=$next" >> "$GITHUB_OUTPUT"
+          echo "build=$((patch + 1))" >> "$GITHUB_OUTPUT"
+          echo "version_tag=v$next" >> "$GITHUB_OUTPUT"
+          echo "版本基线: $latest -> $next"
+
+      - name: Verify Xcode
+        run: xcodebuild -version
+
+      - name: Cache XcodeGen
+        uses: actions/cache@v4
+        with:
+          path: .tools/xcodegen
+          key: xcodegen-${{ runner.os }}-${{ hashFiles('.github/workflows/build-ipa.yml') }}
+
+      # 不走 Homebrew：macOS Intel 平台自制包已退化源码编译；改用 XcodeGen 官方 release 通用二进制并缓存。
+      - name: Ensure XcodeGen
+        run: |
+          set -euo pipefail
+          tool_dir=".tools/xcodegen"
+          if [ -x "$tool_dir/bin/xcodegen" ]; then
+            "$tool_dir/bin/xcodegen" --version
+            echo "$tool_dir/bin" >> "$GITHUB_PATH"
+            exit 0
+          fi
+          mkdir -p .tools
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d .tools
+          chmod +x "$tool_dir/bin/xcodegen"
+          echo "$tool_dir/bin" >> "$GITHUB_PATH"
+          "$tool_dir/bin/xcodegen" --version
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Cache Build DerivedData
+        uses: actions/cache@v4
+        with:
+          path: build/DerivedData
+          key: derived-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            derived-${{ runner.os }}-
+
+      - name: Build and Archive
+        env:
+          COMPILER_INDEX_STORE_ENABLE: 'NO'
+          MARKETING_VERSION: ${{ steps.version.outputs.marketing }}
+          CURRENT_PROJECT_VERSION: ${{ steps.version.outputs.build }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project DLDownloader.xcodeproj \
+            -scheme DLDownloader \
+            -configuration Release \
+            -destination generic/platform=iOS \
+            -derivedDataPath build/DerivedData \
+            -archivePath build/DLDownloader.xcarchive \
+            -parallelizeTargets \
+            -jobs 4 \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
+
+      - name: Package Unsigned IPA
+        id: package-ipa
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/DLDownloader.xcarchive/Products/Applications -maxdepth 1 -type d -name '*.app' | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "未找到归档产物中的 .app"
+            exit 1
+          fi
+          APP_NAME=$(basename "$APP_PATH" .app)
+          rm -rf build/ipa
+          mkdir -p "build/ipa/Payload/$APP_NAME.app"
+          cp -R "$APP_PATH/." "build/ipa/Payload/$APP_NAME.app/"
+          find "build/ipa/Payload/$APP_NAME.app" -name '.DS_Store' -delete
+          chmod 755 "build/ipa/Payload/$APP_NAME.app"
+          chmod 755 "build/ipa/Payload/$APP_NAME.app/$APP_NAME"
+          ipa_name="DLDownloader-${{ steps.version.outputs.version_tag }}.ipa"
+          MAIN_PLIST="Payload/$APP_NAME.app/Info.plist"
+          cd build/ipa
+          rm -f "$ipa_name"
+          zip -qX "$ipa_name" "$MAIN_PLIST"
+          find "Payload/$APP_NAME.app" -type f ! -path "$MAIN_PLIST" -print0 \
+            | LC_ALL=C sort -z \
+            | xargs -0 zip -qX "$ipa_name"
+          echo "ipa_name=$ipa_name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: DLDownloader-${{ steps.version.outputs.version_tag }}
+          path: build/ipa/${{ steps.package-ipa.outputs.ipa_name }}
+          archive: false
+          retention-days: 7
+
+      - name: Persist Version Bump
+        if: success()
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git commit -m "chore: bump ${{ steps.version.outputs.version_tag }} [skip ci]"
+          git pull --rebase origin main
+          git push
