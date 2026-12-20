@@ -1,0 +1,81 @@
+/* 下载器 · 简体中文 */
+"appTitle" = "下载器";
+"appSub" = "V1.0.0 正式版 · 开发者：龙先生";
+"appDesc" = "手机本机分片并发下载，断点续传，完成后校验哈希";
+
+"rateTitle" = "下载限速";
+"rateSub" = "限制本机下载总带宽；不限速时跑满带宽";
+"rateNone" = "不限";
+"rate1" = "1 MB/s";
+"rate2" = "2 MB/s";
+"rate5" = "5 MB/s";
+"rateNote" = "限速作用于本机全部下载连接；切换即时生效";
+
+"sendTitle" = "添加下载链接";
+"sendSub" = "把链接加入本机下载队列，文件保存到手机";
+"urlLabel" = "下载链接（http / https）";
+"batchNote" = "支持一次粘贴多条链接，每行一条；重复链接自动跳过";
+"nameLabel" = "保存文件名（可选，留空自动取链接末段）";
+"sendBtn" = "开始下载";
+"clearBtn" = "清空";
+"clearNote" = "清空上方链接和文件名";
+
+"tasksTitle" = "下载任务";
+"clearTasksBtn" = "清空记录";
+"tasksSub" = "最新的排在最前面；点条目展开详情；进行中的任务不能删除";
+"taskEmpty" = "暂无任务";
+
+"filesTitle" = "本机文件";
+"filesSub" = "已下载到手机的文件；点条目展开重命名、删除或分享导出";
+"fileEmpty" = "暂无文件";
+
+"stateQueued" = "排队中";
+"stateDownloading" = "下载中";
+"statePaused" = "已暂停";
+"stateCompleted" = "已完成";
+"stateFailed" = "失败";
+"stateCancelled" = "已取消";
+
+"speed" = "速度";
+"size" = "大小";
+"usedTime" = "用时";
+"hashCol" = "SHA-256";
+"progress" = "进度";
+
+"pauseBtn" = "暂停";
+"resumeBtn" = "继续";
+"retryBtn" = "重试";
+"deleteBtn" = "删除";
+"shareBtn" = "分享";
+"renameBtn" = "重命名";
+
+"renamePrompt" = "输入新文件名";
+"ok" = "确定";
+"cancel" = "取消";
+"copy" = "复制";
+"copied" = "已复制";
+
+"featTitle" = "软件特点";
+"feat1" = "分片并发：单任务多路分片拉取，极限压榨带宽";
+"feat2" = "断点续传：暂停或中断后保留进度，下次接着下";
+"feat3" = "后台校验：下载完成后计算 SHA-256 回填记录";
+"feat4" = "限速节流：令牌桶限速，多线路共享同一额度";
+
+"stepTitle" = "使用说明";
+"step1" = "在上方粘贴下载链接，可一次多行";
+"step2" = "点「开始下载」加入队列，本机分片并发下载";
+"step3" = "可随时暂停、继续、重试；切后台回到前台会接着下";
+"step4" = "下载完成后在「本机文件」里重命名、删除或分享导出";
+
+"disclaimer" = "免责声明：是否使用、如何使用由您自行决定并承担相应责任，作者不对任何使用后果及法律纠纷承担责任。";
+
+"errInvalidUrl" = "链接格式无效，请输入 http/https 地址";
+"errEmptyUrl" = "请先输入下载链接";
+"errProbeFail" = "无法获取文件大小，可能是链接失效或网络不通";
+"errSizeMismatch" = "下载大小与源站不一致，已中断";
+"errOpenFail" = "本机文件创建失败";
+"errNetwork" = "网络错误，下载中断";
+"errUnknown" = "下载失败";
+
+"langEN" = "EN";
+"langZH" = "中";

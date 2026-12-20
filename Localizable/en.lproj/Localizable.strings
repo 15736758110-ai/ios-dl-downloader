@@ -1,0 +1,81 @@
+/* Downloader · English */
+"appTitle" = "Downloader";
+"appSub" = "V1.0.0 Release · Author: Long Xiansheng";
+"appDesc" = "On-device segmented concurrent download with resume and hash verify";
+
+"rateTitle" = "Speed Limit";
+"rateSub" = "Cap total download bandwidth; uncapped runs at full speed";
+"rateNone" = "Unlimited";
+"rate1" = "1 MB/s";
+"rate2" = "2 MB/s";
+"rate5" = "5 MB/s";
+"rateNote" = "Limit applies to all on-device connections; applies instantly";
+
+"sendTitle" = "Add Download Link";
+"sendSub" = "Add links to the on-device queue; files are saved to the phone";
+"urlLabel" = "Download link (http / https)";
+"batchNote" = "Paste multiple links, one per line; duplicates are skipped";
+"nameLabel" = "File name (optional; falls back to last path segment)";
+"sendBtn" = "Start Download";
+"clearBtn" = "Clear";
+"clearNote" = "Clear the link and file name above";
+
+"tasksTitle" = "Downloads";
+"clearTasksBtn" = "Clear History";
+"tasksSub" = "Newest first; tap a row to expand details; active tasks cannot be deleted";
+"taskEmpty" = "No tasks yet";
+
+"filesTitle" = "On-Device Files";
+"filesSub" = "Files saved to the phone; tap a row to rename, delete, share or export";
+"fileEmpty" = "No files yet";
+
+"stateQueued" = "Queued";
+"stateDownloading" = "Downloading";
+"statePaused" = "Paused";
+"stateCompleted" = "Completed";
+"stateFailed" = "Failed";
+"stateCancelled" = "Cancelled";
+
+"speed" = "Speed";
+"size" = "Size";
+"usedTime" = "Elapsed";
+"hashCol" = "SHA-256";
+"progress" = "Progress";
+
+"pauseBtn" = "Pause";
+"resumeBtn" = "Resume";
+"retryBtn" = "Retry";
+"deleteBtn" = "Delete";
+"shareBtn" = "Share";
+"renameBtn" = "Rename";
+
+"renamePrompt" = "Enter new file name";
+"ok" = "OK";
+"cancel" = "Cancel";
+"copy" = "Copy";
+"copied" = "Copied";
+
+"featTitle" = "Features";
+"feat1" = "Segmented concurrency: multiple streams per task to maximize bandwidth";
+"feat2" = "Resume: keep progress after pause or interruption and continue later";
+"feat3" = "Background verify: SHA-256 is computed after download completes";
+"feat4" = "Throttling: token-bucket limit shared by all streams";
+
+"stepTitle" = "Instructions";
+"step1" = "Paste download links above, one per line";
+"step2" = "Tap Start Download; segmented streams run on device";
+"step3" = "Pause, resume or retry anytime; returning from background resumes";
+"step4" = "Rename, delete or share exported files under On-Device Files";
+
+"disclaimer" = "Disclaimer: use at your own discretion and responsibility; the author is not liable for any consequence or legal dispute arising from use.";
+
+"errInvalidUrl" = "Invalid link: enter an http/https address";
+"errEmptyUrl" = "Enter a download link first";
+"errProbeFail" = "Could not fetch file size: link may be dead or unreachable";
+"errSizeMismatch" = "Downloaded size does not match source; stopped";
+"errOpenFail" = "Failed to create the on-device file";
+"errNetwork" = "Network error, download interrupted";
+"errUnknown" = "Download failed";
+
+"langEN" = "EN";
+"langZH" = "中";
