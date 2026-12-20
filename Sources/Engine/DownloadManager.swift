@@ -75,7 +75,7 @@ final class DownloadManager: ObservableObject {
     func removeTaskAndFile(id: UUID) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         let task = tasks[index]
-        guard task.canDelete else { return }
+        guard task.state.canDelete else { return }
         if !task.localPath.isEmpty {
             AppDirectories.removeFile(at: URL(fileURLWithPath: task.localPath))
         }

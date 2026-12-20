@@ -115,7 +115,7 @@ private struct TaskRow: View {
                         manager.retry(id: task.id)
                     }
                 }
-                if task.canDelete {
+                if task.state.canDelete {
                     actionButton(title: localization.t("deleteBtn"), icon: "trash.circle", color: .red) {
                         manager.removeTaskAndFile(id: task.id)
                     }
