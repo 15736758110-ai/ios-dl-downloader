@@ -48,7 +48,7 @@ struct DownloadTask: Identifiable, Codable {
          lanes: Int = DownloadConfig.laneCount,
          startTs: Int64 = 0,
          finishSec: Int64 = 0,
-         mtime: Int64 = Date().timeIntervalSince1970) {
+         mtime: Int64 = Int64(Date().timeIntervalSince1970)) {
         self.id = id
         self.url = url.trimmingCharacters(in: .whitespacesAndNewlines)
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -100,7 +100,7 @@ struct FileRecord: Identifiable, Codable {
     var sha256: String
     var mtime: Int64
 
-    init(id: UUID = UUID(), name: String, path: String, size: Int64, sha256: String = "", mtime: Int64 = Date().timeIntervalSince1970) {
+    init(id: UUID = UUID(), name: String, path: String, size: Int64, sha256: String = "", mtime: Int64 = Int64(Date().timeIntervalSince1970)) {
         self.id = id
         self.name = name
         self.path = path

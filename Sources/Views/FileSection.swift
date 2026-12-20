@@ -131,5 +131,5 @@ struct ShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: urls, applicationActivities: nil)
     }
 
-    func updateUIViewController(context: Context) {}
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

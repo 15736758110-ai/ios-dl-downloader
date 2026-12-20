@@ -79,8 +79,8 @@ final class DownloadManager: ObservableObject {
         if !task.localPath.isEmpty {
             AppDirectories.removeFile(at: URL(fileURLWithPath: task.localPath))
         }
-        let partURL = partURL(for: task)
-        MetaStore.remove(partURL: partURL)
+        let partFile = partFileURL(for: task)
+        MetaStore.remove(partURL: partFile)
         tasks.remove(at: index)
         persist()
         notify()
@@ -117,10 +117,10 @@ final class DownloadManager: ObservableObject {
         queue.async(flags: .barrier) { [weak self] in
             guard let self = self else { return }
             self.runningId = task.id
-            self.update(id: task.id) { $0.state = .downloading; $0.startTs = Date().timeIntervalSince1970; $0.err = "" }
+            self.update(id: task.id) { $0.state = .downloading; $0.startTs = Int64(Date().timeIntervalSince1970); $0.err = "" }
             self.notify()
 
-            let partURL = self.partURL(for: task)
+            let partFile = partFileURL(for: task)
             let executor = ParallelDownloader(
                 throttle: self.throttle,
                 shouldStop: { self.pauseRequested.contains(task.id) },
@@ -140,8 +140,9 @@ final class DownloadManager: ObservableObject {
                 }
             )
             self.executors[task.id] = executor
-            executor.execute(task: task, partURL: partURL)
+            executor.execute(task: task, partURL: partFile)
         }
+    }
 
     private func finishTask(taskId: UUID, result: DownloadResult) {
         executors[taskId] = nil
@@ -156,7 +157,7 @@ final class DownloadManager: ObservableObject {
                 $0.size = size
                 $0.doneBytes = size
                 $0.sha256 = sha
-                $0.finishSec = max(0, Int64(Date().timeIntervalSince1970 - $0.startTs))
+                $0.finishSec = max(0, Int64(Date().timeIntervalSince1970) - $0.startTs)
                 $0.err = ""
             }
         case .paused:
@@ -171,7 +172,7 @@ final class DownloadManager: ObservableObject {
 
     // MARK: - 路径
 
-    private func partURL(for task: DownloadTask) -> URL {
+    private func partFileURL(for task: DownloadTask) -> URL {
         AppDirectories.downloads.appendingPathComponent(task.name + ".part")
     }
 

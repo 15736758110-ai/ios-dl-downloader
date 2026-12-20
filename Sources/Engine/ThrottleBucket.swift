@@ -60,7 +60,8 @@ final class ThrottleBucket {
             var waitUs = UInt64(need / Double(rate) * 1_000_000.0)
             lock.unlock()
             if waitUs == 0 { waitUs = 1 }
-            usleep(waitUs)
+            let capped = min(waitUs, 1_000_000)
+            usleep(useconds_t(capped))
 
             lock.lock()
             self.waitN += 1

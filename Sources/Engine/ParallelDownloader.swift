@@ -90,8 +90,8 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
 
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = DownloadConfig.readTimeout
-        cfg.timeoutIntervalForResource = DownloadConfig.stallSeconds
-        cfg.HTTPMaximumConnectionsPerHost = laneCount
+        cfg.timeoutIntervalForResource = TimeInterval(DownloadConfig.stallSeconds)
+        cfg.httpMaximumConnectionsPerHost = laneCount
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         let delegateQueue = OperationQueue()
         delegateQueue.maxConcurrentOperationCount = 1

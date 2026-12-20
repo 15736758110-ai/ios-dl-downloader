@@ -12,7 +12,7 @@ enum Probe {
     private static var session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = DownloadConfig.connectTimeout
-        cfg.HTTPMaximumConnectionsPerHost = DownloadConfig.laneCount
+        cfg.httpMaximumConnectionsPerHost = DownloadConfig.laneCount
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: cfg)
     }()
