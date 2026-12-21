@@ -23,7 +23,7 @@ private struct LaneContext {
 // 分片并发下载执行器：一个任务跑一次。支持 Range 时分片多路，否则单连接串行兜底；
 // 断点续传按 .part.meta 各路偏移继续；完成后校验大小并回算 SHA-256。
 final class ParallelDownloader: NSObject, URLSessionDataDelegate {
-    private let session: URLSession
+    private var session: URLSession!
     private let throttle: ThrottleBucket
     private let shouldStop: () -> Bool
     private let onProgress: (Int64, Int64) -> Void
@@ -37,16 +37,19 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
     private var task: DownloadTask!
     private var finished = false
 
-    init(session: URLSession,
-         throttle: ThrottleBucket,
+    init(throttle: ThrottleBucket,
          shouldStop: @escaping () -> Bool = { false },
          onProgress: @escaping (Int64, Int64) -> Void = { _, _ in },
          completion: @escaping (DownloadResult) -> Void) {
-        self.session = session
         self.throttle = throttle
         self.shouldStop = shouldStop
         self.onProgress = onProgress
         self.completion = completion
+    }
+
+    // 会话由管理器构造（构造时绑定本执行器为 delegate）后挂接；URLSession.delegate 不可事后赋值。
+    func attach(session: URLSession) {
+        self.session = session
     }
 
     func execute(task: DownloadTask, partURL: URL) {

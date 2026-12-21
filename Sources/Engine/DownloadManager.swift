@@ -12,7 +12,6 @@ final class DownloadManager: ObservableObject {
     private let queue = DispatchQueue(label: "dl.manager")
     private let store = JsonStore<DownloadTask>(fileName: "dl_tasks")
     private let throttle = ThrottleBucket()
-    private var backgroundSession: URLSession!
     private var runningId: UUID?
     private var pauseRequested = Set<UUID>()
     private var executors = [UUID: ParallelDownloader]()
@@ -28,8 +27,6 @@ final class DownloadManager: ObservableObject {
             }
         }
         persist()
-        // 重建固定 identifier 的后台会话，接管系统在途任务。
-        backgroundSession = SessionFactory.backgroundSession(delegate: nil, queue: nil)
     }
 
     // MARK: - 任务增删
@@ -128,7 +125,6 @@ final class DownloadManager: ObservableObject {
 
             let partFile = partFileURL(for: task)
             let executor = ParallelDownloader(
-                session: self.backgroundSession,
                 throttle: self.throttle,
                 shouldStop: { self.pauseRequested.contains(task.id) },
                 onProgress: { done, total in
@@ -147,8 +143,10 @@ final class DownloadManager: ObservableObject {
                     }
                 }
             )
+            // URLSession.delegate 只能在构造器绑定；会话用固定 identifier 的后台配置。
+            let session = SessionFactory.backgroundSession(delegate: executor, queue: nil)
+            executor.attach(session: session)
             self.executors[task.id] = executor
-            self.backgroundSession.delegate = executor
             executor.onBackgroundEventsFinished = { AppDelegate.callBackgroundCompletionHandler() }
             executor.execute(task: task, partURL: partFile)
         }
