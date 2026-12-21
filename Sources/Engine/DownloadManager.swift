@@ -138,7 +138,8 @@ final class DownloadManager: ObservableObject {
                 throttle: self.throttle,
                 shouldStop: { self.pauseRequested.contains(task.id) },
                 onProgress: { done, total in
-                    self.queue.async {
+                    // @Published 必须在主线程刷新；后台只负责算进度，切主线程改状态。
+                    DispatchQueue.main.async {
                         self.update(id: task.id) {
                             $0.doneBytes = done
                             $0.size = total
@@ -148,7 +149,7 @@ final class DownloadManager: ObservableObject {
                     }
                 },
                 completion: { result in
-                    self.queue.async {
+                    DispatchQueue.main.async {
                         self.finishTask(taskId: task.id, result: result)
                     }
                 }

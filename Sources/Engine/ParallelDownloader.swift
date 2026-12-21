@@ -37,6 +37,9 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
     private var downloadURL: URL!
     private var task: DownloadTask!
     private var finished = false
+    // 进度上报节流：距上次上报不足间隔只累积字节，避免每块数据都回调压垮主线程。
+    private var lastReportTs: TimeInterval = 0
+    private static let reportInterval: TimeInterval = 0.3
 
     init(throttle: ThrottleBucket,
          shouldStop: @escaping () -> Bool = { false },
@@ -172,7 +175,12 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
             fh.write(data)
         }
         lanes[laneIndex].written += Int64(data.count)
-        onProgress(lanesTotalWritten(), total)
+        let now = Date().timeIntervalSince1970
+        let done = lanesTotalWritten()
+        if now - lastReportTs >= Self.reportInterval {
+            lastReportTs = now
+            onProgress(done, total)
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -204,6 +212,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
     private func joinFinished() {
         guard !finished else { return }
         finished = true
+        onProgress(lanesTotalWritten(), total)
 
         let hadError = lanes.contains { $0.readErr != nil }
         let wasPaused = lanes.contains { $0.cancelled }
