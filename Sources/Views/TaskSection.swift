@@ -81,6 +81,11 @@ private struct TaskRow: View {
                 Text("\(ByteFormat.bytes(task.doneBytes)) / \(ByteFormat.bytes(task.size))")
                     .font(.caption2)
                     .foregroundColor(.secondary)
+                if task.state == .downloading, let bps = manager.speeds[task.id], bps > 0 {
+                    Text("\(localization.t("speed")) \(ByteFormat.speed(bps))")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
                 Text("\(localization.t("usedTime")) \(ByteFormat.duration(usedSeconds))")
                     .font(.caption2)
                     .foregroundColor(.secondary)

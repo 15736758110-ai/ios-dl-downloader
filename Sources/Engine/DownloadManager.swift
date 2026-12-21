@@ -6,14 +6,18 @@ import Combine
 // 对应 PS4 端 store + download + worker 的组合，手机端不依赖 PS4 后端。
 final class DownloadManager: ObservableObject {
     @Published var tasks: [DownloadTask] = []
+    // 实时速率（运行时采样，不落盘；键为任务 id）。
+    @Published var speeds: [UUID: Int64] = [:]
 
     private let queue = DispatchQueue(label: "dl.manager")
     private let store = JsonStore<DownloadTask>(fileName: "dl_tasks")
     private let throttle = ThrottleBucket()
+    private var backgroundSession: URLSession!
     private var runningId: UUID?
     private var pauseRequested = Set<UUID>()
     private var executors = [UUID: ParallelDownloader]()
     private var rateBps: Int64 = 0
+    private var lastSample: [UUID: (done: Int64, ts: TimeInterval)] = [:]
 
     init() {
         tasks = store.load().map { $0.sanitized() }
@@ -24,6 +28,8 @@ final class DownloadManager: ObservableObject {
             }
         }
         persist()
+        // 重建固定 identifier 的后台会话，接管系统在途任务。
+        backgroundSession = SessionFactory.backgroundSession(delegate: nil, queue: nil)
     }
 
     // MARK: - 任务增删
@@ -122,6 +128,7 @@ final class DownloadManager: ObservableObject {
 
             let partFile = partFileURL(for: task)
             let executor = ParallelDownloader(
+                session: self.backgroundSession,
                 throttle: self.throttle,
                 shouldStop: { self.pauseRequested.contains(task.id) },
                 onProgress: { done, total in
@@ -130,6 +137,7 @@ final class DownloadManager: ObservableObject {
                             $0.doneBytes = done
                             $0.size = total
                         }
+                        self.sampleSpeed(id: task.id, done: done)
                         self.notify()
                     }
                 },
@@ -140,6 +148,8 @@ final class DownloadManager: ObservableObject {
                 }
             )
             self.executors[task.id] = executor
+            self.backgroundSession.delegate = executor
+            executor.onBackgroundEventsFinished = { AppDelegate.callBackgroundCompletionHandler() }
             executor.execute(task: task, partURL: partFile)
         }
     }
@@ -148,6 +158,8 @@ final class DownloadManager: ObservableObject {
         executors[taskId] = nil
         runningId = nil
         pauseRequested.remove(taskId)
+        speeds[taskId] = nil
+        lastSample[taskId] = nil
 
         switch result {
         case .completed(let localPath, let size, let sha):
@@ -234,6 +246,21 @@ final class DownloadManager: ObservableObject {
 
     private func persist() {
         store.save(tasks)
+    }
+
+    // 按 0.5 秒窗口估算瞬时速率，避免数据来回跳。
+    private func sampleSpeed(id: UUID, done: Int64) {
+        let now = Date().timeIntervalSince1970
+        if let prev = lastSample[id] {
+            let dt = now - prev.ts
+            if dt >= 0.5 {
+                let bps = Int64(Double(done - prev.done) / dt)
+                speeds[id] = max(0, bps)
+                lastSample[id] = (done, now)
+            }
+        } else {
+            lastSample[id] = (done, now)
+        }
     }
 
     private func notify() {

@@ -57,14 +57,14 @@
 
 "featTitle" = "Features";
 "feat1" = "Segmented concurrency: multiple streams per task to maximize bandwidth";
-"feat2" = "Resume: keep progress after pause or interruption and continue later";
-"feat3" = "Background verify: SHA-256 is computed after download completes";
+"feat2" = "Resume: keep progress after pause or interruption; SHA-256 verified after completion";
+"feat3" = "Background download: the system keeps pulling in background after switching apps or locking";
 "feat4" = "Throttling: token-bucket limit shared by all streams";
 
 "stepTitle" = "Instructions";
 "step1" = "Paste download links above, one per line";
 "step2" = "Tap Start Download; segmented streams run on device";
-"step3" = "Pause, resume or retry anytime; returning from background resumes";
+"step3" = "Pause, resume or retry anytime; system continues in background or locked";
 "step4" = "Rename, delete or share exported files under On-Device Files";
 
 "disclaimer" = "Disclaimer: use at your own discretion and responsibility; the author is not liable for any consequence or legal dispute arising from use.";

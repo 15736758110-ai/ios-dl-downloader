@@ -23,12 +23,12 @@ private struct LaneContext {
 // 分片并发下载执行器：一个任务跑一次。支持 Range 时分片多路，否则单连接串行兜底；
 // 断点续传按 .part.meta 各路偏移继续；完成后校验大小并回算 SHA-256。
 final class ParallelDownloader: NSObject, URLSessionDataDelegate {
+    private let session: URLSession
     private let throttle: ThrottleBucket
     private let shouldStop: () -> Bool
     private let onProgress: (Int64, Int64) -> Void
     private let completion: (DownloadResult) -> Void
 
-    private var session: URLSession?
     private var lanes: [LaneContext] = []
     private var group = DispatchGroup()
     private var total: Int64 = 0
@@ -37,10 +37,12 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
     private var task: DownloadTask!
     private var finished = false
 
-    init(throttle: ThrottleBucket,
+    init(session: URLSession,
+         throttle: ThrottleBucket,
          shouldStop: @escaping () -> Bool = { false },
          onProgress: @escaping (Int64, Int64) -> Void = { _, _ in },
          completion: @escaping (DownloadResult) -> Void) {
+        self.session = session
         self.throttle = throttle
         self.shouldStop = shouldStop
         self.onProgress = onProgress
@@ -88,15 +90,6 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
             lanes.append(lane)
         }
 
-        let cfg = URLSessionConfiguration.default
-        cfg.timeoutIntervalForRequest = DownloadConfig.readTimeout
-        cfg.timeoutIntervalForResource = TimeInterval(DownloadConfig.stallSeconds)
-        cfg.httpMaximumConnectionsPerHost = laneCount
-        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let delegateQueue = OperationQueue()
-        delegateQueue.maxConcurrentOperationCount = 1
-        session = URLSession(configuration: cfg, delegate: self, delegateQueue: delegateQueue)
-
         if useParallel {
             startParallel()
         } else {
@@ -124,7 +117,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
             req.setValue(range, forHTTPHeaderField: "Range")
             req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
             req.timeoutInterval = DownloadConfig.readTimeout
-            let dataTask = session!.dataTask(with: req)
+            let dataTask = session.dataTask(with: req)
             dataTask.taskDescription = String(i)
             lane.task = dataTask
             lanes[i] = lane
@@ -142,7 +135,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
         req.setValue(range, forHTTPHeaderField: "Range")
         req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         req.timeoutInterval = DownloadConfig.readTimeout
-        let dataTask = session!.dataTask(with: req)
+        let dataTask = session.dataTask(with: req)
         dataTask.taskDescription = "0"
         lane.task = dataTask
         lanes[0] = lane
@@ -184,6 +177,13 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
         lanes[laneIndex].fileHandle?.closeFile()
         lanes[laneIndex].fileHandle = nil
         group.leave()
+    }
+
+    // 后台会话全部事件处理完毕后回调，供 App 通知系统可挂起。
+    var onBackgroundEventsFinished: (() -> Void)?
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        onBackgroundEventsFinished?()
     }
 
     // MARK: - 收尾
@@ -246,7 +246,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
     }
 
     private func finish(_ result: DownloadResult) {
-        session?.invalidateAndCancel()
+        for lane in lanes { lane.task?.cancel() }
         completion(result)
     }
 }
