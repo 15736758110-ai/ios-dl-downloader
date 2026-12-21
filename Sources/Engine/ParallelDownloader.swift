@@ -34,6 +34,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
     private var total: Int64 = 0
     private var partURL: URL!
     private var destinationURL: URL!
+    private var downloadURL: URL!
     private var task: DownloadTask!
     private var finished = false
 
@@ -56,8 +57,13 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
         self.task = task
         self.partURL = partURL
         self.destinationURL = AppDirectories.downloads.appendingPathComponent(task.name)
+        guard let url = URL(string: task.url) else {
+            finish(.failed(LS.errInvalidUrl))
+            return
+        }
+        self.downloadURL = url
 
-        Probe.probe(url: URL(string: task.url)!) { [weak self] result in
+        Probe.probe(url: url) { [weak self] result in
             guard let self = self else { return }
             guard let result = result, result.total > 0 else {
                 self.finish(.failed(LS.errProbeFail))
@@ -115,7 +121,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
             group.enter()
             var lane = lanes[i]
             let range = "bytes=\(lane.start + lane.written)-\(lane.end)"
-            var req = URLRequest(url: URL(string: task.url)!)
+            var req = URLRequest(url: downloadURL)
             req.httpMethod = "GET"
             req.setValue(range, forHTTPHeaderField: "Range")
             req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
@@ -133,7 +139,7 @@ final class ParallelDownloader: NSObject, URLSessionDataDelegate {
         var lane = lanes[0]
         let have = lane.written
         let range = "bytes=\(have)-"
-        var req = URLRequest(url: URL(string: task.url)!)
+        var req = URLRequest(url: downloadURL)
         req.httpMethod = "GET"
         req.setValue(range, forHTTPHeaderField: "Range")
         req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")

@@ -8,6 +8,8 @@ final class DownloadManager: ObservableObject {
     @Published var tasks: [DownloadTask] = []
     // 实时速率（运行时采样，不落盘；键为任务 id）。
     @Published var speeds: [UUID: Int64] = [:]
+    // 输入侧错误提示（链接为空/格式不合法时内联展示，不落盘）。
+    @Published var inputError: String = ""
 
     private let queue = DispatchQueue(label: "dl.manager")
     private let store = JsonStore<DownloadTask>(fileName: "dl_tasks")
@@ -31,14 +33,20 @@ final class DownloadManager: ObservableObject {
 
     // MARK: - 任务增删
 
-    // 加入下载链接；同 url 已有活跃任务时跳过；文件名非法字符清洗。
-    func enqueue(url rawUrl: String, name rawName: String) {
+    // 加入下载链接；同 url 已有活跃任务时跳过；文件名非法字符清洗。返回是否成功入队。
+    @discardableResult
+    func enqueue(url rawUrl: String, name rawName: String) -> Bool {
         let url = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty else {
+            inputError = LS.errEmptyUrl
+            return false
+        }
         guard let parsed = URL(string: url), isValidHTTPURL(parsed) else {
-            return
+            inputError = LS.errInvalidUrl
+            return false
         }
         if tasks.contains(where: { $0.state.isActive && $0.url == url }) {
-            return
+            return false
         }
         let safeName = safeFileName(rawName, fallback: parsed.lastPathComponent)
         let task = DownloadTask(
@@ -48,7 +56,9 @@ final class DownloadManager: ObservableObject {
         )
         tasks.insert(task, at: 0)
         persist()
+        inputError = ""
         schedule()
+        return true
     }
 
     func pause(id: UUID) {

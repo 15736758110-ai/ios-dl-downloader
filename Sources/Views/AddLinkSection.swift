@@ -20,6 +20,11 @@ struct AddLinkSection: View {
                     .background(Color(.systemBackground))
                     .cornerRadius(10)
                 MiniNote(text: localization.t("batchNote"))
+                if !manager.inputError.isEmpty {
+                    Text(manager.inputError)
+                        .font(.caption2)
+                        .foregroundColor(.red)
+                }
 
                 TextField(localization.t("nameLabel"), text: $nameText)
                     .padding(10)
@@ -61,11 +66,16 @@ struct AddLinkSection: View {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         let trimmedName = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var addedAny = false
         for line in lines {
-            manager.enqueue(url: line, name: trimmedName)
+            if manager.enqueue(url: line, name: trimmedName) {
+                addedAny = true
+            }
         }
-        urlText = ""
-        nameText = ""
+        if addedAny {
+            urlText = ""
+            nameText = ""
+        }
     }
 
     private func clearInput() {
